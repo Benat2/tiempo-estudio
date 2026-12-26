@@ -70,7 +70,7 @@ details{margin-top:18px}summary{cursor:pointer;color:var(--mut);padding:8px 0}ta
 .se{display:flex;width:100%;align-items:center;gap:12px;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 6px;text-align:left;font-weight:500}.se:hover,.by:hover{background:var(--soft)}
 .se time{width:52px;color:var(--mut);flex:none}.se .n{flex:1;overflow-wrap:anywhere}.se small{display:block;color:var(--mut);font-size:14px}.se b{white-space:nowrap}
 dialog{border:0;border-radius:18px;padding:24px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line)}dialog::backdrop{background:#0009}
-.dt h3{font-size:17px;margin:20px 0 4px}.dt p{margin:0 0 10px;color:var(--mut);font-size:15px}.dt .row{display:flex;flex-wrap:wrap;gap:8px}.dt .end{margin-top:22px}.dt #pv{border-block:1px solid var(--line);padding:12px 0;margin-bottom:16px;color:var(--ink)}#pv b{font:600 24px/1.2 Gabarito,sans-serif;display:block}#pv table{font-size:14px;margin-top:8px}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.dt h3{font-size:17px;margin:20px 0 4px}.dt p{margin:0 0 10px;color:var(--mut);font-size:15px}.dt .row{display:flex;flex-wrap:wrap;gap:8px}.dt .end{margin-top:22px}.dt #pv{border-block:1px solid var(--line);padding:12px 0;margin-bottom:16px;color:var(--ink)}#pv b{font:600 24px/1.2 Gabarito,sans-serif;display:block}#pv table{font-size:14px;margin-top:8px}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{flex:none;width:20px;height:20px;accent-color:var(--ink)}
 dialog{max-height:calc(100dvh - 32px);overflow:auto}
 dialog h2{font-size:24px;margin-bottom:16px}label{display:block;font-weight:600;font-size:15px;margin-bottom:14px}
 input:not([type=radio],[type=checkbox]),select{display:block;width:100%;min-height:46px;margin-top:4px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;font-weight:400}
@@ -399,7 +399,7 @@ function openCsv(R){
   const un=/sec|seg/i.test(hs)?'s':/min/i.test(hs)?'m':/hour|hora|\(h\)/i.test(hs)?'h':med>300?'s':hc.length&&Math.max(...hc)<13?'h':'m';
   const mdy=col_(cd).some(v=>/^\d{1,2}[-/.](1[3-9]|2\d|3[01])[-/.]\d/.test(v));
   const opt=(sel,none)=>(none?`<option value="-1">${none}</option>`:'')+H.map((h,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(h||'Columna '+(i+1))}</option>`).join('');
-  dialog({k:'imp'},`<div class="dt"><h2>Importar sesiones</h2><div id="pv" role="status"></div><label>Guardar en la asignatura<select id="iw"><option value="new">Nueva, llamada «Flow»</option>${subs.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}<option value="col">Según una columna del archivo</option></select></label><label id="icl" hidden>Columna de la asignatura<select id="ic">${opt(cn)}</select></label>${cf>=0?`<label class="chk"><input type="checkbox" id="ib" checked>No importar los descansos</label>`:''}
+  dialog({k:'imp'},`<div class="dt"><h2>Importar sesiones</h2><div id="pv" role="status"></div><label>Guardar en la asignatura<select id="iw"><option value="new">Nueva, llamada «Flow»</option>${subs.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}<option value="col">Según una columna del archivo</option></select></label><label id="icl" hidden>Columna de la asignatura<select id="ic">${opt(cn)}</select></label>${cf>=0?`<label class="chk"><input type="checkbox" id="ib" checked>No importar los descansos</label>`:''}<label class="chk" id="iol" hidden><input type="checkbox" id="io" checked><span id="iot"></span></label>
 <details><summary>Cambiar cómo se lee el archivo</summary><div class="two"><label>Fecha o inicio<select id="i1">${opt(cd)}</select></label><label>Hora de inicio<select id="i2">${opt(ct,'Va con la fecha')}</select></label><label>Duración<select id="i3">${opt(cs,'De inicio a fin')}</select></label><label>Fin<select id="i4">${opt(ce,'No hay')}</select></label><label>Duración en<select id="i5">${[['m','Minutos'],['s','Segundos'],['h','Horas']].map(([v,n])=>`<option value="${v}"${v===un?' selected':''}>${n}</option>`).join('')}</select></label><label>Orden de la fecha<select id="i6"><option value="0">Día/mes</option><option value="1"${mdy?' selected':''}>Mes/día</option></select></label></div><label>Nota<select id="i7">${opt(cn,'Ninguna')}</select></label></details>${ends('','Importar')}</div>`,async()=>{
     const out=read();if(!out.length)return ferr('No hay ninguna sesión que importar. Revisa cómo se lee el archivo');
     $('fok').textContent='Importando…';
@@ -418,26 +418,29 @@ function openCsv(R){
     if(ok){const l=out.reduce((a,o)=>Math.max(a,o.ms),0);shut();ui.view='ano';ui.at=key(new Date(l))>=range('ano',new Date())[0]?null:key(new Date(l));keep();toast(`${out.length} sesiones importadas`)}
     else{$('fok').textContent='Importar';ferr('No se ha podido guardar todo. Vuelve a intentarlo: no se duplicará nada')}
   });
-  const g=i=>+$(i).value;let bad=0;
+  const g=i=>+$(i).value;let bad=0,dup=0;
+  // tiempo ya contado con esta app: si una sesión del archivo cae en su mayor parte ahí, es la misma hora de estudio
+  const own=saved.filter(s=>!s.id.startsWith(IMP)&&!s.nt).flatMap(s=>s.segs||[[s.at,s.at+s.sec*1000]]);
   const read=()=>{
-    const[d,h,c,e,n]=['i1','i2','i3','i4','i7'].map(g),u=$('i5').value,M=$('i6').value==='1',nc=g('ic'),noBr=$('ib')?.checked,O=[];bad=0;
+    const[d,h,c,e,n]=['i1','i2','i3','i4','i7'].map(g),u=$('i5').value,M=$('i6').value==='1',nc=g('ic'),noBr=$('ib')?.checked,O=[];bad=dup=0;
     for(const r of rows){
       if(noBr&&br.test(r[cf]||''))continue;
       const join=t=>/^\d{1,2}:\d\d/.test(t||'')?String(r[d]).replace(/[T ]\d.*$/,'')+' '+t:t;
       const a=when(h>=0?join(r[h]):r[d],M);let s=c>=0?secs(r[c],u):NaN;
       if(c<0&&a&&e>=0){const b=when(join(r[e]),M);if(b){s=(b.ms-a.ms)/1000;if(s<0&&s>-86400)s+=86400}}
       if(!a||!(s>=1)||s>86400||a.ms>Date.now()+864e5){bad++;continue}
+      if(!a.nt&&own.reduce((n,[x,y])=>n+Math.max(0,Math.min(y,a.ms+s*1000)-Math.max(x,a.ms)),0)>s*500){dup++;if($('io').checked)continue}
       O.push({ms:a.ms,nt:!!a.nt,sec:s,name:(r[nc]||'').slice(0,60),note:n>=0?(r[n]||'').slice(0,200):''});
     }
     return O;
   };
   const show=()=>{
     const O=read(),t=O.reduce((a,o)=>a+o.sec,0),lo=O.reduce((a,o)=>Math.min(a,o.ms),Infinity),hi=O.reduce((a,o)=>Math.max(a,o.ms),0),D=x=>F(new Date(x),{day:'numeric',month:'short',year:'numeric'}),w=$('iw').value;
-    $('icl').hidden=w!=='col';const ns=w==='col'?new Set(O.map(o=>o.name.toLowerCase())).size:0;
+    $('icl').hidden=w!=='col';$('iol').hidden=!dup;$('iot').textContent=dup===1?'Saltar 1 sesión que ya contaste con esta app':`Saltar ${dup} sesiones que ya contaste con esta app`;const ns=w==='col'?new Set(O.map(o=>o.name.toLowerCase())).size:0;
     $('pv').innerHTML=O.length?`<b>${dur(t)}</b>${O.length} sesiones, del ${esc(D(lo))} al ${esc(D(hi))}${ns?` · ${ns} asignaturas distintas`:''}${bad?`<br>${bad} filas no se pueden leer y se saltarán`:''}<table>${O.slice(0,3).map(o=>`<tr><td>${esc(D(o.ms))}${o.nt?'':' '+hm(o.ms)}</td><td>${esc((w==='col'?o.name:o.note).slice(0,30))}</td><td>${dur(o.sec)}</td></tr>`).join('')}</table>`:'No consigo leer ninguna sesión con estas columnas. Prueba a cambiarlas abajo.';
     $('fok').disabled=!O.length;
   };
-  for(const i of['iw','ic','ib','i1','i2','i3','i4','i5','i6','i7'])if($(i))$(i).onchange=show;
+  for(const i of['iw','ic','ib','io','i1','i2','i3','i4','i5','i6','i7'])if($(i))$(i).onchange=show;
   show();
 }
 $('data').onclick=openData;
