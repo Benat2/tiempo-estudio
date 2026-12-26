@@ -9,7 +9,8 @@
 @font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:Gabarito;src:url(gabarito.woff2) format("woff2");font-weight:400 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0a0a0a,#f5f5f5);--mut:light-dark(#666,#a3a3a3);--line:light-dark(#e6e6e6,#2a2a2a);--soft:light-dark(#f4f4f4,#1a1a1a);
---c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#f2a600,#d28e05);--c4:light-dark(#ee7fac,#e24d8b);--c5:light-dark(#008a17,#0aac23);--c6:light-dark(#6a4ce2,#9887ef);--c7:light-dark(#ec4647,#eb6263)}
+--c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#f2a600,#d28e05);--c4:light-dark(#ee7fac,#e24d8b);--c5:light-dark(#008a17,#0aac23);--c6:light-dark(#6a4ce2,#9887ef);--c7:light-dark(#ec4647,#eb6263);
+--c8:light-dark(#00a3c4,#1fa9c9);--c9:light-dark(#8ab800,#8db313);--c10:light-dark(#8f1d3f,#b8436a);--c11:light-dark(#8a5a2b,#a87645);--c12:light-dark(#1f3a8a,#5a78d6);--c13:light-dark(#c026d3,#cf4fe0);--c14:light-dark(#5f6b1a,#8a9440);--c15:light-dark(#7d7d7d,#8c8c8c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -111,6 +112,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const COLORS=['Azul','Naranja','Turquesa','Amarillo','Rosa','Verde','Violeta','Rojo','Cian','Lima','Granate','Marrón','Azul marino','Fucsia','Oliva','Gris'],NC=COLORS.length;
 const VIEWS={dia:'Día',semana:'Semana',mes:'Mes',ano:'Año'};
 const ICO={play:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7z"/></svg>',edit:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 14 9.500-9.500 3 3L6 17H3zM13.500 3.500 15 2l3 3-1.500 1.500z"/></svg>'};
 let subs=[],months={},timer=null,cfg={},ready=false,failed=false,base='',db=null,dl=null;
@@ -120,7 +122,7 @@ const p2=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+p2(d.getMonth()
 const day=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)},add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const F=(d,o)=>new Intl.DateTimeFormat('es-ES',o).format(d),hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const dur=s=>{if(s>0&&s<60)return'<1 min';const m=Math.floor(s/60),h=Math.floor(m/60);return h?h+' h'+(m%60?' '+p2(m%60)+' min':''):m+' min'};
-const col=s=>`var(--c${Math.abs((s?.color|0)%8)})`,sub=id=>subs.find(s=>s.id===id),nm=id=>esc(sub(id)?.name||'Asignatura eliminada');
+const col=s=>`var(--c${Math.abs((s?.color|0)%NC)})`,sub=id=>subs.find(s=>s.id===id),nm=id=>esc(sub(id)?.name||'Asignatura eliminada');
 const dot=id=>`<span class="dot" style="background:${sub(id)?col(sub(id)):'var(--mut)'}"></span>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const sum=a=>a.reduce((x,s)=>x+s.sec,0);
@@ -253,8 +255,8 @@ const ends=(del,ok='Guardar')=>`<p class="err" id="ferr" role="alert" hidden></p
 const ferr=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
 const shut=()=>{draft=null;$('dlg').close()};
 function openSub(id,vals){
-  const s=sub(id),used=new Set(subs.map(x=>x.color)),c=s?s.color:[0,1,2,3,4,5,6,7].find(i=>!used.has(i))??subs.length%8,has=s&&(all().some(x=>x.sub===id));
-  dialog({k:'sub',id},`<h2>${s?'Editar asignatura':'Nueva asignatura'}</h2><label>Nombre<input id="fname" maxlength="60" autocomplete="off" value="${esc(s?.name)}"></label><fieldset class="sw"><legend>Color</legend>${['Azul','Naranja','Turquesa','Amarillo','Rosa','Verde','Violeta','Rojo'].map((n,i)=>`<label><input type="radio" name="fc" id="fc${i}" value="${i}" aria-label="${n}"${i===c?' checked':''}><span style="background:var(--c${i})"></span></label>`).join('')}</fieldset>${ends(s?(s.archived?'Recuperar':has?'Archivar':'Eliminar'):'')}`,async()=>{
+  const s=sub(id),used=new Set(subs.map(x=>x.color)),c=s?s.color:COLORS.findIndex((_,i)=>!used.has(i)),has=s&&(all().some(x=>x.sub===id)),ci=c<0?subs.length%NC:c;
+  dialog({k:'sub',id},`<h2>${s?'Editar asignatura':'Nueva asignatura'}</h2><label>Nombre<input id="fname" maxlength="60" autocomplete="off" value="${esc(s?.name)}"></label><fieldset class="sw"><legend>Color</legend>${COLORS.map((n,i)=>`<label><input type="radio" name="fc" id="fc${i}" value="${i}" aria-label="${n}"${i===ci?' checked':''}><span style="background:var(--c${i})"></span></label>`).join('')}</fieldset>${ends(s?(s.archived?'Recuperar':has?'Archivar':'Eliminar'):'')}`,async()=>{
     const name=$('fname').value.trim();if(!name)return ferr('Escribe un nombre');
     if(subs.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()))return ferr('Ya tienes una asignatura con ese nombre');
     const o={name,color:+$('form').elements.fc.value,archived:!!s?.archived,made:s?.made||Date.now()};
@@ -414,7 +416,7 @@ function openCsv(R){
     const out=read();if(!out.length)return ferr('No hay ninguna sesión que importar. Revisa cómo se lee el archivo');
     $('fok').textContent='Importando…';
     const ok=await save(async()=>{
-      const ids={},made=async name=>{const k=name.toLowerCase();if(ids[k])return ids[k];const e=subs.find(s=>s.name.toLowerCase()===k);if(e)return ids[k]=e.id;const used=new Set(subs.map(s=>s.color)),n=Object.keys(ids).length,id=uid();ids[k]=id;await db.doc(base+'/lists/subjects/'+id).set({name:name.slice(0,60),color:[0,1,2,3,4,5,6,7].filter(c=>!used.has(c))[0]??(subs.length+n)%8,made:Date.now()+n,archived:false});return id};
+      const ids={},made=async name=>{const k=name.toLowerCase();if(ids[k])return ids[k];const e=subs.find(s=>s.name.toLowerCase()===k);if(e)return ids[k]=e.id;const used=new Set(subs.map(s=>s.color)),n=Object.keys(ids).length,id=uid();ids[k]=id;await db.doc(base+'/lists/subjects/'+id).set({name:name.slice(0,60),color:COLORS.map((_,c)=>c).filter(c=>!used.has(c))[0]??(subs.length+n)%NC,made:Date.now()+n,archived:false});return id};
       const w=$('iw').value,seen={},E=[];
       for(const o of out){
         const sid=w==='col'?await made(o.name||'Sin asignatura'):w==='new'?await made('Flow'):w;
