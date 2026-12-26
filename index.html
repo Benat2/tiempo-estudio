@@ -76,7 +76,8 @@ dialog{max-height:calc(100dvh - 32px);overflow:auto}
 dialog h2{font-size:24px;margin-bottom:16px}label{display:block;font-weight:600;font-size:15px;margin-bottom:14px}
 input:not([type=radio],[type=checkbox]),select{display:block;width:100%;min-height:46px;margin-top:4px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;font-weight:400}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.sw{border:0;padding:0;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px}.sw legend{font-weight:600;font-size:15px;margin-bottom:4px}.sw label{margin:0;position:relative;width:44px;height:44px}.sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}.sw span{position:absolute;inset:5px;border-radius:10px;pointer-events:none}.sw input:checked+span{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--ink)}.sw input:focus-visible+span{outline:2px solid var(--ink);outline-offset:8px}
+.sw{border:0;padding:0;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px}.sw legend{font-weight:600;font-size:15px;margin-bottom:4px}.sw label{margin:0;position:relative;width:44px;height:44px}.sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}.sw span{position:absolute;inset:5px;border-radius:10px;pointer-events:none}.sw input:checked+span{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--ink)}.sw .cu{width:100%;display:flex;align-items:center;padding-left:52px;font-weight:500}.sw .cu input{min-height:0}.sw .cu input[type=radio]{pointer-events:none}.sw .cu span{right:auto;width:34px;background:conic-gradient(#f33,#fc0,#3c3,#0cc,#36f,#c3f,#f33)}
+.sw input:focus-visible~span{outline:2px solid var(--ink);outline-offset:8px}
 .end{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.end .del{margin-right:auto;color:light-dark(#b3202c,#ff9a9a)}.end .ok{background:var(--ink);color:var(--bg)}
 .err{color:light-dark(#b3202c,#ff9a9a);margin:0 0 12px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 16px;display:flex;gap:14px;align-items:center;min-height:48px;width:max-content;max-width:calc(100vw - 32px);z-index:8}
@@ -122,7 +123,9 @@ const p2=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+p2(d.getMonth()
 const day=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)},add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const F=(d,o)=>new Intl.DateTimeFormat('es-ES',o).format(d),hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const dur=s=>{if(s>0&&s<60)return'<1 min';const m=Math.floor(s/60),h=Math.floor(m/60);return h?h+' h'+(m%60?' '+p2(m%60)+' min':''):m+' min'};
-const col=s=>`var(--c${Math.abs((s?.color|0)%NC)})`,sub=id=>subs.find(s=>s.id===id),nm=id=>esc(sub(id)?.name||'Asignatura eliminada');
+const isHex=h=>/^#[0-9a-f]{6}$/i.test(h||''),
+// un color propio se aclara u oscurece lo justo para que se vea en los dos temas
+mix=h=>`light-dark(oklch(from ${h} min(l,.82) c h),oklch(from ${h} max(l,.5) c h))`,col=s=>isHex(s?.hex)?mix(s.hex):`var(--c${Math.abs((s?.color|0)%NC)})`,sub=id=>subs.find(s=>s.id===id),nm=id=>esc(sub(id)?.name||'Asignatura eliminada');
 const dot=id=>`<span class="dot" style="background:${sub(id)?col(sub(id)):'var(--mut)'}"></span>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const sum=a=>a.reduce((x,s)=>x+s.sec,0);
@@ -255,13 +258,16 @@ const ends=(del,ok='Guardar')=>`<p class="err" id="ferr" role="alert" hidden></p
 const ferr=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
 const shut=()=>{draft=null;$('dlg').close()};
 function openSub(id,vals){
-  const s=sub(id),used=new Set(subs.map(x=>x.color)),c=s?s.color:COLORS.findIndex((_,i)=>!used.has(i)),has=s&&(all().some(x=>x.sub===id)),ci=c<0?subs.length%NC:c;
-  dialog({k:'sub',id},`<h2>${s?'Editar asignatura':'Nueva asignatura'}</h2><label>Nombre<input id="fname" maxlength="60" autocomplete="off" value="${esc(s?.name)}"></label><fieldset class="sw"><legend>Color</legend>${COLORS.map((n,i)=>`<label><input type="radio" name="fc" id="fc${i}" value="${i}" aria-label="${n}"${i===ci?' checked':''}><span style="background:var(--c${i})"></span></label>`).join('')}</fieldset>${ends(s?(s.archived?'Recuperar':has?'Archivar':'Eliminar'):'')}`,async()=>{
+  const s=sub(id),used=new Set(subs.map(x=>x.hex?-1:x.color)),own=isHex(s?.hex),c=own?-2:s?s.color:COLORS.findIndex((_,i)=>!used.has(i)),has=s&&(all().some(x=>x.sub===id)),ci=c===-1?subs.length%NC:c;
+  dialog({k:'sub',id},`<h2>${s?'Editar asignatura':'Nueva asignatura'}</h2><label>Nombre<input id="fname" maxlength="60" autocomplete="off" value="${esc(s?.name)}"></label><fieldset class="sw"><legend>Color</legend>${COLORS.map((n,i)=>`<label><input type="radio" name="fc" id="fc${i}" value="${i}" aria-label="${n}"${i===ci?' checked':''}><span style="background:var(--c${i})"></span></label>`).join('')}<label class="cu"><input type="color" id="fcc" aria-label="Elegir otro color" value="${own?esc(s.hex):'#3b82f6'}"><input type="radio" name="fc" id="fcx" value="x" tabindex="-1" aria-hidden="true"${own?' checked':''}><span></span>Elegir otro color</label></fieldset>${ends(s?(s.archived?'Recuperar':has?'Archivar':'Eliminar'):'')}`,async()=>{
     const name=$('fname').value.trim();if(!name)return ferr('Escribe un nombre');
     if(subs.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()))return ferr('Ya tienes una asignatura con ese nombre');
-    const o={name,color:+$('form').elements.fc.value,archived:!!s?.archived,made:s?.made||Date.now()};
+    const fc=$('form').elements.fc.value,o={name,color:fc==='x'?s?.color|0:+fc,hex:fc==='x'?$('fcc').value:null,archived:!!s?.archived,made:s?.made||Date.now()};
     if(await save(()=>db.doc(base+'/lists/subjects/'+(id||uid())).set(o)))shut();else ferr('No se ha podido guardar');
   },vals);
+  const cu=$('fcc');let picked=$('fcx').checked;
+  const paint=()=>cu.parentNode.querySelector('span').style.background=picked?mix(cu.value):'';paint();
+  cu.oninput=cu.onchange=()=>{picked=true;$('fcx').checked=true;paint()};cu.onclick=()=>{if(picked)$('fcx').checked=true};
   if($('fdel'))$('fdel').onclick=async()=>{
     if(!s.archived&&timer?.sub===id)return ferr('Termina antes la sesión en marcha');
     const r=db.doc(base+'/lists/subjects/'+id),{id:_,...o}=s;
@@ -357,7 +363,7 @@ function openRestore(j){
   if(!ses.length&&!S.length)return ferr('Esa copia está vacía');
   dialog({k:'imp'},`<div class="dt"><h2>Recuperar copia</h2><p id="pv"><b>${dur(ses.reduce((a,[,s])=>a+s.sec,0))}</b>${ses.length} sesiones y ${S.length} asignaturas</p><p>Se añade a lo que ya tienes, sin duplicar sesiones. Si una sesión está en los dos sitios, queda la de la copia.</p>${ends('','Recuperar')}</div>`,async()=>{
     const ok=await save(async()=>{
-      const map={};for(const x of S){const same=sub(x.id)||subs.find(y=>y.name.toLowerCase()===String(x.name).toLowerCase());map[x.id]=same?.id||x.id;if(!same)await db.doc(base+'/lists/subjects/'+x.id).set({name:String(x.name).slice(0,60),color:x.color|0,archived:!!x.archived,made:+x.made||Date.now()})}
+      const map={};for(const x of S){const same=sub(x.id)||subs.find(y=>y.name.toLowerCase()===String(x.name).toLowerCase());map[x.id]=same?.id||x.id;if(!same)await db.doc(base+'/lists/subjects/'+x.id).set({name:String(x.name).slice(0,60),color:x.color|0,hex:isHex(x.hex)?x.hex:null,archived:!!x.archived,made:+x.made||Date.now()})}
       await put(ses.filter(([id])=>/^[\w-]{1,80}$/.test(id)).map(([id,s])=>[s.day,id,body({...s,sub:map[s.sub]||s.sub,note:String(s.note||'').slice(0,200)})]));
       const o=j.settings||{},g=!cfg.goal&&!cfg.alert;await db.doc(base+'/settings').set({...cfg,...(g?{goal:o.goal|0,alert:o.alert|0}:{}),backup:cfg.backup||Date.now()});
     });
@@ -416,7 +422,7 @@ function openCsv(R){
     const out=read();if(!out.length)return ferr('No hay ninguna sesión que importar. Revisa cómo se lee el archivo');
     $('fok').textContent='Importando…';
     const ok=await save(async()=>{
-      const ids={},made=async name=>{const k=name.toLowerCase();if(ids[k])return ids[k];const e=subs.find(s=>s.name.toLowerCase()===k);if(e)return ids[k]=e.id;const used=new Set(subs.map(s=>s.color)),n=Object.keys(ids).length,id=uid();ids[k]=id;await db.doc(base+'/lists/subjects/'+id).set({name:name.slice(0,60),color:COLORS.map((_,c)=>c).filter(c=>!used.has(c))[0]??(subs.length+n)%NC,made:Date.now()+n,archived:false});return id};
+      const ids={},made=async name=>{const k=name.toLowerCase();if(ids[k])return ids[k];const e=subs.find(s=>s.name.toLowerCase()===k);if(e)return ids[k]=e.id;const used=new Set(subs.map(s=>s.hex?-1:s.color)),n=Object.keys(ids).length,id=uid();ids[k]=id;await db.doc(base+'/lists/subjects/'+id).set({name:name.slice(0,60),color:COLORS.map((_,c)=>c).filter(c=>!used.has(c))[0]??(subs.length+n)%NC,made:Date.now()+n,archived:false});return id};
       const w=$('iw').value,seen={},E=[];
       for(const o of out){
         const sid=w==='col'?await made(o.name||'Sin asignatura'):w==='new'?await made('Flow'):w;
