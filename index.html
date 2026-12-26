@@ -80,10 +80,12 @@ input:not([type=radio],[type=checkbox]),select{display:block;width:100%;min-heig
 .err{color:light-dark(#b3202c,#ff9a9a);margin:0 0 12px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 16px;display:flex;gap:14px;align-items:center;min-height:48px;width:max-content;max-width:calc(100vw - 32px);z-index:8}
 #note{background:var(--ink);color:var(--bg);padding:10px 0;font-weight:600}
+#rem{border-bottom:1px solid var(--line);background:var(--soft);padding:10px 0}#rem .wrap{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}#rem span{flex:1 1 240px;font-weight:500}#remb{background:var(--ink);color:var(--bg)}
 @media(max-width:760px){.top,.cols{grid-template-columns:minmax(0,1fr)}.nav{margin-left:0}.seg{width:100%}.seg button{flex:1;padding:0}#clock{font-size:clamp(56px,20vw,104px)}.xl span{white-space:normal;line-height:1.25;word-spacing:100vw}.chart{height:220px}}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#toast{bottom:calc(20px + env(safe-area-inset-bottom))}button{touch-action:manipulation}
 </style></head><body>
 <div id="note" role="status" hidden><div class="wrap"></div></div>
+<div id="rem" role="status" hidden><div class="wrap"><span id="remt"></span><button id="remb">Guardar copia</button><button class="link" id="remx">Más tarde</button></div></div>
 <section class="band"><div class="wrap">
 <header><h1>Tiempo de estudio</h1><button class="ghost" id="data" disabled>Datos</button></header>
 <div class="top"><div>
@@ -243,7 +245,7 @@ function drawStats(){
   const L=S.filter(s=>!s.live).sort((x,y)=>x.day===y.day?y.at-x.at:x.day<y.day?1:-1);let pd='';
   set('list',L.slice(0,shown).map(s=>{const h=s.day===pd?'':`<h3>${esc(F(day(s.day),{weekday:'long',day:'numeric',month:'long'}))}</h3>`;pd=s.day;return h+`<button class="se" id="s-${esc(s.id)}" data-s="${esc(s.id)}"><time>${s.nt?'':hm(s.at)}</time>${dot(s.sub)}<span class="n">${nm(s.sub)}${s.note?`<small>${esc(s.note)}</small>`:''}</span><b>${dur(s.sec)}</b></button>`}).join('')+(L.length>shown?'<p><button id="more">Ver más</button></p>':'')||'<p class="empty">Aquí aparecerán las sesiones de este periodo. Pulsa una para corregirla o borrarla.</p>');
 }
-function draw(){drawClock();drawTop();drawStats()}
+function draw(){drawClock();drawTop();drawStats();drawRem()}
 // ---------- diálogos
 let sub_=null;
 function dialog(kind,html,fn,vals){draft=kind;$('form').innerHTML=html;sub_=fn;if(vals)for(const e of $('form').elements)if(e.id in vals)/radio|checkbox/.test(e.type)?e.checked=vals[e.id]:e.value=vals[e.id];if(!$('dlg').open)$('dlg').showModal()}
@@ -311,20 +313,28 @@ const tip=e=>{const b=e.target.closest?.('[data-k]'),t=$('tip'),x=b&&tips[b.data
 $('chart').addEventListener('pointerover',e=>e.pointerType!=='touch'&&tip(e));$('chart').addEventListener('pointerleave',()=>$('tip').hidden=true);
 $('chart').addEventListener('focusin',e=>e.target.matches(':focus-visible')&&tip(e));$('chart').addEventListener('focusout',()=>$('tip').hidden=true);addEventListener('scroll',()=>$('tip').hidden=true,{passive:true});
 // ---------- copia de seguridad, exportar e importar
-const saveFile=async(filename,data)=>{try{await dl.save({filename,data});return true}catch(e){if(e?.code!=='declined'&&e?.name!=='AbortError'){console.error(e);ferr('No se ha podido guardar el archivo aquí')}return false}};
+const saveFile=async(filename,data)=>{try{await dl.save({filename,data});return true}catch(e){if(e?.code!=='declined'&&e?.name!=='AbortError'){console.error(e);$('ferr')&&$('dlg').open?ferr('No se ha podido guardar el archivo aquí'):toast('No se ha podido guardar el archivo aquí')}return false}};
 function toCsv(){
   const c=s=>{s=String(s);if(/^[=+\-@\t]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   return'\ufeffDía;Inicio;Asignatura;Minutos;Nota\r\n'+[...saved].sort((a,b)=>a.at-b.at).map(s=>[s.day,s.nt?'':hm(s.at),c(sub(s.sub)?.name||''),Math.round(s.sec/60),c(s.note||'')].join(';')).join('\r\n');
 }
+async function backup(){
+  const m=Object.fromEntries(Object.entries(months).map(([k,v])=>[k,Object.fromEntries(Object.entries(v.s||{}).filter(([,x])=>x))]));
+  if(await saveFile('copia-tiempo-de-estudio-'+key(new Date())+'.json',JSON.stringify({app:'tiempo-estudio',v:1,subjects:subs,months:m,settings:cfg})))save(()=>db.doc(base+'/settings').set({...cfg,backup:Date.now()})).then(ok=>ok&&toast('Copia guardada'));
+}
+// Recordatorio mensual, solo en la versión que guarda los datos en el dispositivo
+function drawRem(){
+  const last=cfg.backup||Math.min(...subs.map(s=>s.made)),d=Math.floor((Date.now()-last)/864e5);
+  const on=!!window.SOLO_LOCAL&&ready&&saved.length>0&&d>=30&&Date.now()>(cfg.snooze||0);
+  $('rem').hidden=!on;if(on)$('remt').textContent=cfg.backup?`Hace ${d} días que no guardas una copia de tus datos.`:'Todavía no has guardado ninguna copia de tus datos.';
+}
+$('remb').onclick=backup;$('remx').onclick=()=>save(()=>db.doc(base+'/settings').set({...cfg,snooze:Date.now()+3*864e5}));
 const IMP='imp-',imported=()=>saved.filter(s=>s.id.startsWith(IMP));
 function openData(){
   const n=imported().length;
   dialog({k:'data'},`<div class="dt"><h2>Tus datos</h2><h3>Copia de seguridad</h3><p>Tus datos solo están en este dispositivo. Guarda una copia de vez en cuando para no perderlos. ${cfg.backup?'Última copia: '+esc(F(new Date(cfg.backup),{day:'numeric',month:'long',year:'numeric'}))+'.':'Todavía no has hecho ninguna.'}</p><div class="row"><button type="button" id="dbk"${dl?'':' disabled'}>Guardar copia</button><button type="button" id="dcsv"${dl?'':' disabled'}>Exportar CSV</button></div><h3>Importar</h3><p>Elige una copia de esta app o un archivo CSV de otra, como Flow. Verás un resumen antes de guardar nada.</p><label>Archivo<input type="file" id="dfile" accept=".csv,.txt,.tsv,.json,text/csv,text/plain,application/json" style="padding:9px 12px"></label>${n?`<p>${n} sesiones vienen de otra app.</p><div class="row"><button type="button" id="dundo">Quitar lo importado</button></div>`:''}<p class="err" id="ferr" role="alert" hidden></p><div class="end"><button type="button" id="fno">Cerrar</button></div></div>`,()=>{});
   $('dcsv').onclick=()=>saveFile('tiempo-de-estudio.csv',toCsv());
-  $('dbk').onclick=async()=>{
-    const m=Object.fromEntries(Object.entries(months).map(([k,v])=>[k,Object.fromEntries(Object.entries(v.s||{}).filter(([,x])=>x))]));
-    if(await saveFile('copia-tiempo-de-estudio-'+key(new Date())+'.json',JSON.stringify({app:'tiempo-estudio',v:1,subjects:subs,months:m,settings:cfg})))save(()=>db.doc(base+'/settings').set({...cfg,backup:Date.now()}));
-  };
+  $('dbk').onclick=backup;
   if(n)$('dundo').onclick=()=>{
     if($('dundo').dataset.sure!=='1'){$('dundo').dataset.sure='1';$('dundo').textContent=`Pulsa otra vez para quitar ${n} sesiones`;return}
     const old=imported();$('dundo').disabled=true;
@@ -347,7 +357,7 @@ function openRestore(j){
     const ok=await save(async()=>{
       const map={};for(const x of S){const same=sub(x.id)||subs.find(y=>y.name.toLowerCase()===String(x.name).toLowerCase());map[x.id]=same?.id||x.id;if(!same)await db.doc(base+'/lists/subjects/'+x.id).set({name:String(x.name).slice(0,60),color:x.color|0,archived:!!x.archived,made:+x.made||Date.now()})}
       await put(ses.filter(([id])=>/^[\w-]{1,80}$/.test(id)).map(([id,s])=>[s.day,id,body({...s,sub:map[s.sub]||s.sub,note:String(s.note||'').slice(0,200)})]));
-      const o=j.settings||{};if(!cfg.goal&&!cfg.alert&&(o.goal||o.alert))await db.doc(base+'/settings').set({...cfg,goal:o.goal|0,alert:o.alert|0});
+      const o=j.settings||{},g=!cfg.goal&&!cfg.alert;await db.doc(base+'/settings').set({...cfg,...(g?{goal:o.goal|0,alert:o.alert|0}:{}),backup:cfg.backup||Date.now()});
     });
     if(ok){shut();toast('Copia recuperada')}else ferr('No se ha podido guardar todo. Puedes volver a intentarlo sin miedo a duplicar');
   });
@@ -447,7 +457,7 @@ $('data').onclick=openData;
 // ---------- arranque
 try{const v=localStorage.getItem('te-view');if(v in VIEWS)ui.view=v}catch{}
 draw();
-let lm='';setInterval(()=>{drawClock();const m=hm(Date.now());if(m!==lm){lm=m;drawTop();if(!$('chart').matches(':hover'))drawStats()}},1000);
+let lm='';setInterval(()=>{drawClock();const m=hm(Date.now());if(m!==lm){lm=m;drawTop();drawRem();if(!$('chart').matches(':hover'))drawStats()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
 let hotDlg=null;
 const reopen=()=>{const d=hotDlg;hotDlg=null;if(!d)return;if(d.k==='sub'&&(!d.id||sub(d.id)))openSub(d.id,d.v);else if(d.k==='cfg')openCfg(d.v);else if(d.k==='ses'){const s=saved.find(x=>x.id===d.id);if(!d.id||s)openSes(s,d.v)}};

@@ -23,6 +23,7 @@ const downloads={save:async({filename,data})=>{
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}); // en el móvil, la hoja de compartir
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
 }};
+window.SOLO_LOCAL=true;
 window.claude={use:async n=>({db,downloads,user:{id:async()=>'local'}})[n]||null};
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(console.error);
